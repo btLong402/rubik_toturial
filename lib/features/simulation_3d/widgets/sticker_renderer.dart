@@ -46,19 +46,19 @@ class StickerRenderer extends StatelessWidget {
       
       // Only render if facing camera (backface culling)
       if (transformedNormal.z > 0) {
-        // Build complete transform
-        // CRITICAL: Translate using original position, THEN rotate
-        final faceRot = _getFaceRotation(sticker.face);
         final pos3D = sticker.position3D;
         
+        // SIMPLIFIED TRANSFORM FOR DEBUGGING
+        // Just translate + rotate view, NO face rotation
         final transform = vm.Matrix4.identity()
-          ..setEntry(3, 2, -0.0012) // Perspective
+          ..setEntry(3, 2, -0.001) // Perspective
           ..rotateX(xAngle)
           ..rotateY(yAngle)
-          ..translateByVector3(pos3D * 100) // Translate to position
-          ..multiply(faceRot) // THEN rotate face
-          ..multiply(sticker.transform) // THEN apply animation
-          ..scaleByVector3(vm.Vector3(stickerSize, stickerSize, 1.0));
+          ..translateByVector3(vm.Vector3(
+            pos3D.x * 120, // Scale up more
+            pos3D.y * 120,
+            pos3D.z * 120,
+          ));
 
         stickerData.add(_StickerRenderData(
           sticker: sticker,
@@ -74,12 +74,19 @@ class StickerRenderer extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: stickerData.map((data) {
+        // Create rotation matrix for lighting calculation
+        final rotationMatrix = vm.Matrix4.identity()
+          ..rotateX(xAngle)
+          ..rotateY(yAngle);
+        
         return Transform(
           transform: data.transform,
           alignment: Alignment.center,
           child: StickerWidget(
             color: data.sticker.color,
-            size: stickerSize * 0.92, // Small gap
+            size: stickerSize * 0.85, // Smaller for black gaps
+            faceNormal: _getFaceNormal(data.sticker.face),
+            currentRotation: rotationMatrix,
           ),
         );
       }).toList(),
