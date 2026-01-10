@@ -31,40 +31,53 @@ class StickerRenderer extends StatelessWidget {
 
     for (final sticker in stickers) {
       final pos3D = sticker.position3D;
-      
+
       // Apply sticker's transform (for animations)
       final transformedPos = sticker.transform.transformed3(pos3D);
-      
+
       // Apply view rotation
       final viewPos = viewRotation.transformed3(transformedPos);
-      
+
       // Calculate face normal
       final normal = _getFaceNormal(sticker.face);
       final transformedNormal = viewRotation.transformed3(
         sticker.transform.transformed3(normal).normalized(),
       );
-      
+
       // Only render if facing camera (backface culling)
+      // ... bên trong vòng lặp for
       if (transformedNormal.z > 0) {
         final pos3D = sticker.position3D;
-        
-        // SIMPLIFIED TRANSFORM FOR DEBUGGING
-        // Just translate + rotate view, NO face rotation
-        final transform = vm.Matrix4.identity()
-          ..setEntry(3, 2, -0.001) // Perspective
-          ..rotateX(xAngle)
-          ..rotateY(yAngle)
-          ..translateByVector3(vm.Vector3(
-            pos3D.x * 120, // Scale up more
-            pos3D.y * 120,
-            pos3D.z * 120,
-          ));
 
-        stickerData.add(_StickerRenderData(
-          sticker: sticker,
-          transform: transform,
-          depth: viewPos.z,
-        ));
+        // Khoảng cách giữa các tâm sticker.
+        // stickerSize là kích thước 1 miếng, * 1.05 hoặc 1.1 để tạo khe hở (gap) màu đen
+        final double offset = stickerSize * 1.05;
+
+        // 1. Lấy ma trận xoay riêng cho từng mặt (Top/Bottom/Left...)
+        // Hàm này bạn đã viết ở dưới nhưng chưa dùng trong render
+        final faceMatrix = _getFaceRotation(sticker.face);
+
+        // 2. Tạo Transform hoàn chỉnh
+        final transform = vm.Matrix4.identity()
+          ..setEntry(3, 2, -0.001) // Hiệu ứng xa gần (Perspective)
+          ..rotateX(xAngle) // Xoay toàn bộ khối theo thao tác vuốt dọc
+          ..rotateY(yAngle) // Xoay toàn bộ khối theo thao tác vuốt ngang
+          ..translate(
+            pos3D.x * offset,
+            pos3D.y * offset,
+            pos3D.z * offset,
+          ) // Di chuyển miếng dán ra vị trí bề mặt
+          ..multiply(
+            faceMatrix,
+          ); // <--- QUAN TRỌNG: Xoay miếng dán để nó "ốp" vào mặt khối
+
+        stickerData.add(
+          _StickerRenderData(
+            sticker: sticker,
+            transform: transform,
+            depth: viewPos.z,
+          ),
+        );
       }
     }
 
@@ -78,7 +91,7 @@ class StickerRenderer extends StatelessWidget {
         final rotationMatrix = vm.Matrix4.identity()
           ..rotateX(xAngle)
           ..rotateY(yAngle);
-        
+
         return Transform(
           transform: data.transform,
           alignment: Alignment.center,
@@ -112,7 +125,7 @@ class StickerRenderer extends StatelessWidget {
 
   vm.Matrix4 _getFaceRotation(StickerFace face) {
     final matrix = vm.Matrix4.identity();
-    
+
     switch (face) {
       case StickerFace.front:
         // No rotation needed
@@ -133,7 +146,7 @@ class StickerRenderer extends StatelessWidget {
         matrix.rotateY(math.pi / 2);
         break;
     }
-    
+
     return matrix;
   }
 }
